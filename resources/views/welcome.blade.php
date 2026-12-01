@@ -227,14 +227,60 @@
     };
 
     let isMuted = false;
+    window.isMuted = false;
+    window.audioEnabled = true;
     let totalPnfCyclesCompleted = 0;
     let totalTutRepsCompleted = 0;
     let activeSecondsLogged = 0;
+    let cachedCantoneseVoice = null;
+
+    // 嚴格篩選香港廣東話語音（排除普通話 zh-CN / zh-TW）
+    function getStrictCantoneseVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const exactHk = voices.find(v => (v.lang || '').toLowerCase().replace('_', '-') === 'zh-hk');
+      if (exactHk) {
+        cachedCantoneseVoice = exactHk;
+        return exactHk;
+      }
+      const namedHk = voices.find(v => /hk|yue|cantonese|hong kong|廣東話|粵語/i.test(`${v.lang} ${v.name}`));
+      if (namedHk) {
+        cachedCantoneseVoice = namedHk;
+        return namedHk;
+      }
+      return cachedCantoneseVoice;
+    }
+
+    if ('speechSynthesis' in window) {
+      getStrictCantoneseVoice();
+      window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+        getStrictCantoneseVoice();
+      });
+
+      // 全域攔截：確保任何子模組呼叫 speechSynthesis.speak 都一律使用廣東話 zh-HK
+      if (!window.__cantoneseSpeechPatched) {
+        window.__cantoneseSpeechPatched = true;
+        const nativeSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+        window.speechSynthesis.speak = function (utterance) {
+          try {
+            if (utterance) {
+              utterance.lang = 'zh-HK';
+              const hkVoice = getStrictCantoneseVoice();
+              if (hkVoice) utterance.voice = hkVoice;
+            }
+          } catch (_) {}
+          return nativeSpeak(utterance);
+        };
+      }
+    }
 
     function speakCue(text) {
-      if (isMuted || !('speechSynthesis' in window)) return;
+      if (isMuted || !text || !('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-HK';
+      const hkVoice = getStrictCantoneseVoice();
+      if (hkVoice) utterance.voice = hkVoice;
       utterance.rate = 1.0;
       utterance.pitch = 1.0;
       window.speechSynthesis.speak(utterance);
@@ -242,13 +288,19 @@
 
     function toggleMute() {
       isMuted = !isMuted;
+      window.isMuted = isMuted;
+      window.audioEnabled = !isMuted;
       const dict = I18N_DICT[window.currentLang] || I18N_DICT.zh;
       const btnText = document.getElementById('audio-status-text');
       document.querySelectorAll('.audio-icon-el').forEach(icon => {
         icon.className = isMuted ? 'fa-solid fa-volume-xmark audio-icon-el' : 'fa-solid fa-volume-high audio-icon-el';
       });
       if (btnText) btnText.textContent = isMuted ? dict["audio.muted"] : dict["audio.on"];
-      if (!isMuted) speakCue(window.currentLang === "en" ? "Audio enabled" : "語音已開啟");
+      if (isMuted && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      } else if (!isMuted) {
+        speakCue("廣東話語音提示已開啟");
+      }
     }
 
     setInterval(() => {
@@ -396,13 +448,20 @@
       });
     }
 
+    function speakPnfStepCantonese(step) {
+      if (!step) return;
+      const title = step.step_name_zh || step.step_name || '';
+      const desc = step.instruction || step.instruction_zh || '';
+      speakCue(`第 ${step.step_number} 步，${title}。${desc}`);
+    }
+
     function startPnfTimer() {
       if (pnfTimerInterval) return;
       document.getElementById('pnf-btn-start').disabled = true;
       document.getElementById('pnf-btn-start').classList.add('opacity-50');
       document.getElementById('pnf-btn-pause').disabled = false;
 
-      speakCue(pnfActiveSteps[pnfPhaseIndex].step_name_zh);
+      speakPnfStepCantonese(pnfActiveSteps[pnfPhaseIndex]);
 
       pnfTimerInterval = setInterval(() => {
         pnfTimeRemaining--;
@@ -453,7 +512,7 @@
 
         if (pnfCycle > 3) {
           resetPnfTimer();
-          speakCue("PNF stretch protocol completed successfully");
+          speakCue("PNF 伸展訓練已經全部完成，做得好！");
           alert("Great job! You completed all 3 PNF stretch cycles.");
           return;
         }
@@ -463,7 +522,7 @@
       pnfTimeRemaining = pnfActiveSteps[pnfPhaseIndex].duration_seconds;
       updatePnfUI();
       if (pnfTimerInterval) {
-        speakCue(pnfActiveSteps[pnfPhaseIndex].step_name_zh);
+        speakPnfStepCantonese(pnfActiveSteps[pnfPhaseIndex]);
       } else {
         startPnfTimer();
       }
@@ -526,7 +585,7 @@
       document.getElementById('tut-btn-start').disabled = true;
       document.getElementById('tut-btn-pause').disabled = false;
 
-      const stageSpeech = ['Lower slowly', 'Hold at bottom', 'Push up', 'Hold at top'];
+      const stageSpeech = ['慢慢離心下放', '底部停頓', '向心發力推起', '頂部停頓'];
       speakCue(stageSpeech[tutCurrentStage]);
 
       tutTimerInterval = setInterval(() => {
@@ -573,7 +632,7 @@
         const targetReps = parseInt(document.getElementById('tut-target-reps').value) || 10;
         if (tutRepsCompleted >= targetReps) {
           resetTutTimer();
-          speakCue("Target set completed! Great tempo control.");
+          speakCue("目標組數已經完成，節奏控制得好好！");
           alert("Target TUT Set Completed!");
           return;
         }
@@ -587,7 +646,7 @@
       tutStageTime = tutTempo[tutCurrentStage];
       updateTutUI();
 
-      const stageSpeech = ['Lowering', 'Pause', 'Lifting', 'Top Hold'];
+      const stageSpeech = ['慢慢離心下放', '底部停頓', '向心發力推起', '頂部停頓'];
       speakCue(stageSpeech[tutCurrentStage]);
     }
 
@@ -627,7 +686,7 @@
 
     function startModalExerciseTimer() {
       if (modalTimerInterval) return;
-      speakCue("Hold exercise posture now");
+      speakCue("請保持動作姿勢");
 
       modalTimerInterval = setInterval(() => {
         modalTimeLeft--;
@@ -635,7 +694,7 @@
         if (modalTimeLeft <= 0) {
           clearInterval(modalTimerInterval);
           modalTimerInterval = null;
-          speakCue("Exercise hold completed");
+          speakCue("動作保持時間完成");
           logActivity(`Completed Posture Hold: ${document.getElementById('modal-exercise-title').textContent}`);
           alert("Hold Completed!");
         }

@@ -263,12 +263,14 @@
   let currentRoutineSteps = [];
   let currentStepIdx = 0;
   let lastSpokenStepKey = "";
+  let cachedCantoneseVoice = null;
+  let cachedEnglishVoice = null;
   let activePresetBtn = document.querySelector("#module-pnf .pnf-preset-btn.active-preset") || document.querySelector("#module-pnf .pnf-preset-btn");
   let activeStretchTitle = activePresetBtn?.dataset.title || "";
   let activeDbRule = null;
 
   function detectLang() {
-    const raw = window.currentLang || document.documentElement.lang || localStorage.getItem("lang") || localStorage.getItem("locale") || "zh";
+    const raw = window.currentLang || document.documentElement.lang || localStorage.getItem("flexform_lang") || localStorage.getItem("lang") || localStorage.getItem("locale") || "zh";
     return String(raw).toLowerCase().startsWith("en") ? "en" : "zh";
   }
 
@@ -276,16 +278,119 @@
     return detectLang() === "en";
   }
 
-  // Matches TUT audio engine: respects mute toggle, cancels queued speech, uses zh-HK / en-US
-  function speakPnfCue(text) {
+  function resolveCantoneseVoice() {
+    const voices = window.speechSynthesis?.getVoices?.() || [];
+    const hkExact = voices.find(v => (v.lang || "").toLowerCase().replace("_", "-") === "zh-hk");
+    if (hkExact) {
+      cachedCantoneseVoice = hkExact;
+      return hkExact;
+    }
+
+    const hkNamed = voices.find(v => {
+      const lang = (v.lang || "").toLowerCase();
+      const name = (v.name || "").toLowerCase();
+      return (
+        lang.includes("hk") ||
+        lang.includes("yue") ||
+        name.includes("cantonese") ||
+        name.includes("hong kong") ||
+        (v.name || "").includes("廣東話") ||
+        (v.name || "").includes("粵語")
+      );
+    });
+    if (hkNamed) {
+      cachedCantoneseVoice = hkNamed;
+      return hkNamed;
+    }
+
+    return cachedCantoneseVoice;
+  }
+
+  function resolveEnglishVoice() {
+    const voices = window.speechSynthesis?.getVoices?.() || [];
+    const enPreferred = voices.find(v => {
+      const lang = (v.lang || "").toLowerCase().replace("_", "-");
+      return lang === "en-us" || lang === "en-gb";
+    });
+    if (enPreferred) {
+      cachedEnglishVoice = enPreferred;
+      return enPreferred;
+    }
+
+    const enAny = voices.find(v => (v.lang || "").toLowerCase().startsWith("en"));
+    if (enAny) {
+      cachedEnglishVoice = enAny;
+      return enAny;
+    }
+
+    return cachedEnglishVoice;
+  }
+
+  if ("speechSynthesis" in window) {
+    resolveCantoneseVoice();
+    resolveEnglishVoice();
+    window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+      resolveCantoneseVoice();
+      resolveEnglishVoice();
+    });
+
+    // Patch speechSynthesis.speak directly so lexical speakCue() calls in the parent script are also intercepted
+    if (!window.__pnfBilingualPatched) {
+      window.__pnfBilingualPatched = true;
+      const rawSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+
+      window.speechSynthesis.speak = function (utterance) {
+        try {
+          if (utterance) {
+            const lang = detectLang();
+            const rawText = String(utterance.text || "").trim();
+
+            const matchedStep = currentRoutineSteps.find(
+              s =>
+                s.step_name_zh === rawText ||
+                s.step_name === rawText ||
+                s.step_name_en === rawText
+            );
+
+            if (matchedStep) {
+              if (lang === "en") {
+                const enTitle = matchedStep.step_name_en || matchedStep.step_nameEn || matchedStep.step_name_zh || "";
+                const enDesc = matchedStep.instruction_en || matchedStep.instructionEn || matchedStep.instruction || "";
+                utterance.text = `Step ${matchedStep.step_number}, ${enTitle}. ${enDesc}`;
+              } else {
+                const zhTitle = matchedStep.step_name_zh || matchedStep.step_name || "";
+                const zhDesc = matchedStep.instruction || matchedStep.instruction_zh || "";
+                utterance.text = `第 ${matchedStep.step_number} 步，${zhTitle}。${zhDesc}`;
+              }
+            }
+
+            if (lang === "en") {
+              utterance.lang = "en-US";
+              const enVoice = resolveEnglishVoice();
+              if (enVoice) utterance.voice = enVoice;
+            } else {
+              utterance.lang = "zh-HK";
+              const hkVoice = resolveCantoneseVoice();
+              if (hkVoice) utterance.voice = hkVoice;
+            }
+          }
+        } catch (_) {}
+
+        return rawSpeak(utterance);
+      };
+    }
+  }
+
+  function speakPnfCue(text, langMode = detectLang()) {
     try {
       if (!text || !("speechSynthesis" in window)) return;
-      const audioBtn = document.querySelector("#audio-toggle, [data-audio-toggle]");
+      const audioBtn = document.querySelector("#audio-toggle, #audio-toggle-btn, [data-audio-toggle]");
       if (audioBtn && audioBtn.dataset.muted === "1") return;
       if (window.audioEnabled === false || window.isMuted === true) return;
+
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = isEnglishMode() ? "en-US" : "zh-HK";
+      u.lang = langMode === "en" ? "en-US" : "zh-HK";
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }
@@ -299,12 +404,15 @@
     if (!force && key === lastSpokenStepKey) return;
     lastSpokenStepKey = key;
 
-    const title = getStepTitle(step);
-    const desc = getStepDesc(step);
-    const cue = isEnglishMode()
-      ? `Step ${step.step_number}, ${title}. ${desc}`
-      : `第 ${step.step_number} 步，${title}。${desc}`;
-    speakPnfCue(cue);
+    if (lang === "en") {
+      const enTitle = step.step_name_en || step.step_nameEn || step.step_name_zh || step.step_name || "";
+      const enDesc = step.instruction_en || step.instructionEn || step.instruction || step.instruction_zh || "";
+      speakPnfCue(`Step ${step.step_number}, ${enTitle}. ${enDesc}`, "en");
+    } else {
+      const zhTitle = step.step_name_zh || step.step_name || step.step_name_en || "";
+      const zhDesc = step.instruction || step.instruction_zh || step.instruction_en || "";
+      speakPnfCue(`第 ${step.step_number} 步，${zhTitle}。${zhDesc}`, "zh");
+    }
   }
 
   function getStepTitle(step) {
@@ -563,6 +671,9 @@
         }
         const res = prev.apply(this, arguments);
         schedulePnfSync();
+        if (isAiSessionActive) {
+          speakCurrentPnfStep(true);
+        }
         return res;
       };
       wrapped.__pnfWrapped = true;
@@ -891,14 +1002,14 @@
     if (btnStart) btnStart.disabled = true;
     if (btnPause) btnPause.disabled = false;
 
-    speakCurrentPnfStep(true);
+    if (typeof origStart === "function") origStart();
+    setTimeout(() => speakCurrentPnfStep(true), 20);
 
     if (!photoImg.classList.contains("hidden")) {
       await reEvaluateCurrentMedia();
     } else {
       await startCamera();
     }
-    if (typeof origStart === "function") origStart();
   };
 
   const origPause = window.pausePnfTimer;
