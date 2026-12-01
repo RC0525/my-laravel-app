@@ -144,146 +144,350 @@
 
   </div>
 </section>
-
 <script>
-  (function () {
-    const TUT_I18N = {
-      zh: {
-        "tut.title": "最大張力時間（TUT）節奏控制器",
-        "tut.subtitle": "掌控每次動作的肌肉機械張力節奏（離心下放 → 底部停頓 → 向心發力 → 頂端停留）。",
-        "tut.tempos_label": "節奏預設：",
-        "tut.preset_hypertrophy": "肌肥大",
-        "tut.preset_standard": "標準",
-        "tut.preset_eccentric": "離心強化",
-        "tut.configure_title": "設定單次動作節奏",
-        "tut.label_eccentric": "離心階段",
-        "tut.sub_lowering": "下放",
-        "tut.label_bottom": "底部停頓",
-        "tut.sub_pause": "停頓",
-        "tut.label_concentric": "向心階段",
-        "tut.sub_lifting": "發力",
-        "tut.label_top": "頂端停留",
-        "tut.sub_hold": "維持",
-        "tut.single_rep_duration": "單次動作時長：",
-        "tut.target_reps": "目標次數：",
-        "tut.reps_completed": "已完成次數",
-        "tut.ready_badge": "準備開始",
-        "tut.metronome_sync": "TUT 節拍同步",
-        "tut.press_start": "按下「開始訓練」啟動動作節奏引導",
-        "tut.start": "開始訓練",
-        "tut.pause": "暫停",
-        "tut.reset": "重設"
-      },
-      en: {
-        "tut.title": "Time Under Tension (TUT) Tempo Controller",
-        "tut.subtitle": "Enforce controlled muscular mechanical tension per repetition (Eccentric → Pause → Concentric → Top Pause).",
-        "tut.tempos_label": "Tempos:",
-        "tut.preset_hypertrophy": "Hypertrophy",
-        "tut.preset_standard": "Standard",
-        "tut.preset_eccentric": "Eccentric Focus",
-        "tut.configure_title": "Configure Repetition Tempo",
-        "tut.label_eccentric": "Eccentric",
-        "tut.sub_lowering": "Lowering",
-        "tut.label_bottom": "Bottom",
-        "tut.sub_pause": "Pause",
-        "tut.label_concentric": "Concentric",
-        "tut.sub_lifting": "Lifting",
-        "tut.label_top": "Top",
-        "tut.sub_hold": "Hold",
-        "tut.single_rep_duration": "Single Rep Duration:",
-        "tut.target_reps": "Target Reps:",
-        "tut.reps_completed": "Reps Completed",
-        "tut.ready_badge": "READY TO START",
-        "tut.metronome_sync": "TUT Metronome Sync",
-        "tut.press_start": "Press Start to begin repetition tempo guide",
-        "tut.start": "Start Workout",
-        "tut.pause": "Pause",
-        "tut.reset": "Reset"
-      }
+window.addEventListener("load", function () {
+  const tutRoot = document.getElementById("module-tut");
+  if (!tutRoot) return;
+
+  const TUT_I18N = {
+    zh: {
+      "tut.title": "最大張力時間（TUT）節奏控制器",
+      "tut.subtitle": "掌控每次動作的肌肉機械張力節奏（離心下放 → 底部停頓 → 向心發力 → 頂端停留）。",
+      "tut.tempos_label": "節奏預設：",
+      "tut.preset_hypertrophy": "肌肥大",
+      "tut.preset_standard": "標準",
+      "tut.preset_eccentric": "離心強化",
+      "tut.configure_title": "設定單次動作節奏",
+      "tut.label_eccentric": "離心階段",
+      "tut.sub_lowering": "下放",
+      "tut.label_bottom": "底部停頓",
+      "tut.sub_pause": "停頓",
+      "tut.label_concentric": "向心階段",
+      "tut.sub_lifting": "發力",
+      "tut.label_top": "頂端停留",
+      "tut.sub_hold": "維持",
+      "tut.single_rep_duration": "單次動作時長：",
+      "tut.target_reps": "目標次數：",
+      "tut.reps_completed": "已完成次數",
+      "tut.ready_badge": "準備開始",
+      "tut.metronome_sync": "TUT 節拍同步",
+      "tut.press_start": "按下「開始訓練」啟動動作節奏引導",
+      "tut.start": "開始訓練",
+      "tut.pause": "暫停",
+      "tut.reset": "重設"
+    },
+    en: {
+      "tut.title": "Time Under Tension (TUT) Tempo Controller",
+      "tut.subtitle": "Enforce controlled muscular mechanical tension per repetition (Eccentric → Pause → Concentric → Top Pause).",
+      "tut.tempos_label": "Tempos:",
+      "tut.preset_hypertrophy": "Hypertrophy",
+      "tut.preset_standard": "Standard",
+      "tut.preset_eccentric": "Eccentric Focus",
+      "tut.configure_title": "Configure Repetition Tempo",
+      "tut.label_eccentric": "Eccentric",
+      "tut.sub_lowering": "Lowering",
+      "tut.label_bottom": "Bottom",
+      "tut.sub_pause": "Pause",
+      "tut.label_concentric": "Concentric",
+      "tut.sub_lifting": "Lifting",
+      "tut.label_top": "Top",
+      "tut.sub_hold": "Hold",
+      "tut.single_rep_duration": "Single Rep Duration:",
+      "tut.target_reps": "Target Reps:",
+      "tut.reps_completed": "Reps Completed",
+      "tut.ready_badge": "READY TO START",
+      "tut.metronome_sync": "TUT Metronome Sync",
+      "tut.press_start": "Press Start to begin repetition tempo guide",
+      "tut.start": "Start Workout",
+      "tut.pause": "Pause",
+      "tut.reset": "Reset"
+    }
+  };
+
+  const PHASE_INFO = {
+    eccentric: {
+      zh: "離心下放", en: "ECCENTRIC",
+      zhTip: "控制速度緩慢下放，維持肌肉張力", enTip: "Lower slowly under control",
+      bar: "from-goldAccent to-amber-400"
+    },
+    bottom: {
+      zh: "底部停頓", en: "BOTTOM PAUSE",
+      zhTip: "底部停頓穩定，不借力反彈", enTip: "Pause at bottom without bouncing",
+      bar: "from-amber-400 to-orange-400"
+    },
+    concentric: {
+      zh: "向心發力", en: "CONCENTRIC",
+      zhTip: "順暢發力推起／拉起", enTip: "Drive smoothly through concentric phase",
+      bar: "from-emeraldSuccess to-teal-400"
+    },
+    top: {
+      zh: "頂端停留", en: "TOP HOLD",
+      zhTip: "頂端收縮停留，感受目標肌群", enTip: "Hold peak contraction at top",
+      bar: "from-cyanAccent to-sky-400"
+    }
+  };
+
+  let state = {
+    e: 4, p1: 1, c: 1, p2: 0,
+    targetReps: 10,
+    repsDone: 0,
+    running: false,
+    phases: [],
+    phaseIndex: 0,
+    elapsed: 0,
+    lastTime: 0,
+    timerId: null
+  };
+
+  function isEn() {
+    const lang = window.currentLang || document.documentElement.lang || localStorage.getItem("lang") || localStorage.getItem("locale") || "zh";
+    return String(lang).toLowerCase().startsWith("en");
+  }
+
+  function speakTutCue(text) {
+    try {
+      if (!("speechSynthesis" in window)) return;
+      const audioBtn = document.querySelector("#audio-toggle, [data-audio-toggle]");
+      if (audioBtn && audioBtn.dataset.muted === "1") return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = isEn() ? "en-US" : "zh-HK";
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  function readTempoInputs() {
+    const getNum = (id, fallback) => {
+      const el = document.getElementById(id);
+      const n = parseInt(el && el.value, 10);
+      return Number.isNaN(n) ? fallback : Math.max(0, Math.min(30, n));
     };
+    state.e = getNum("tut-input-e", 4);
+    state.p1 = getNum("tut-input-p1", 1);
+    state.c = getNum("tut-input-c", 1);
+    state.p2 = getNum("tut-input-p2", 0);
+    state.targetReps = Math.max(1, getNum("tut-target-reps", 10));
 
-    function isTutEn() {
-      const raw = window.currentLang || document.documentElement.lang || localStorage.getItem("lang") || localStorage.getItem("locale") || "zh";
-      return String(raw).toLowerCase().startsWith("en");
+    const total = (state.e + state.p1 + state.c + state.p2).toFixed(1);
+    const durEl = document.getElementById("tut-rep-duration");
+    if (durEl) durEl.textContent = isEn() ? `${total} seconds` : `${total} 秒`;
+
+    const targetEl = document.getElementById("tut-total-target-reps");
+    if (targetEl) targetEl.textContent = String(state.targetReps);
+  }
+
+  function buildPhases() {
+    const arr = [];
+    if (state.e > 0) arr.push({ key: "eccentric", sec: state.e });
+    if (state.p1 > 0) arr.push({ key: "bottom", sec: state.p1 });
+    if (state.c > 0) arr.push({ key: "concentric", sec: state.c });
+    if (state.p2 > 0) arr.push({ key: "top", sec: state.p2 });
+    return arr.length ? arr : [{ key: "eccentric", sec: 1 }];
+  }
+
+  function updateButtons() {
+    const startBtn = document.getElementById("tut-btn-start");
+    const pauseBtn = document.getElementById("tut-btn-pause");
+    if (startBtn) startBtn.disabled = state.running;
+    if (pauseBtn) pauseBtn.disabled = !state.running;
+  }
+
+  function renderUI() {
+    const en = isEn();
+    const secEl = document.getElementById("tut-seconds-display");
+    const badgeEl = document.getElementById("tut-phase-badge");
+    const instEl = document.getElementById("tut-phase-instruction");
+    const barEl = document.getElementById("tut-rhythm-bar");
+    const curRepsEl = document.getElementById("tut-current-reps");
+
+    if (curRepsEl) curRepsEl.textContent = String(state.repsDone);
+
+    if (!state.running && state.elapsed === 0 && state.repsDone === 0) {
+      if (secEl) secEl.textContent = String(state.e);
+      if (badgeEl) badgeEl.textContent = en ? "READY TO START" : "準備開始";
+      if (instEl) instEl.textContent = en ? "Press Start to begin repetition tempo guide" : "按下「開始訓練」啟動動作節奏引導";
+      if (barEl) barEl.style.width = "0%";
+      return;
     }
 
-    function formatDurationText(rawText, isEn) {
-      if (!rawText) return "";
-      const numMatch = String(rawText).match(/(\d+(?:\.\d+)?)/);
-      if (!numMatch) return rawText;
-      const val = numMatch[1];
-      return isEn ? `${val} seconds` : `${val} 秒`;
+    if (state.repsDone >= state.targetReps) {
+      if (secEl) secEl.textContent = "0";
+      if (badgeEl) badgeEl.textContent = en ? "COMPLETED" : "已完成";
+      if (instEl) instEl.textContent = en ? "Target repetitions completed!" : "已完成目標次數！";
+      if (barEl) barEl.style.width = "100%";
+      return;
     }
 
-    function applyTutLang() {
-      const isEn = isTutEn();
-      const dict = TUT_I18N[isEn ? "en" : "zh"];
+    const p = state.phases[state.phaseIndex] || state.phases[0];
+    const info = PHASE_INFO[p.key] || PHASE_INFO.eccentric;
+    const leftSec = Math.max(0, Math.ceil(p.sec - state.elapsed));
+    const pct = Math.min(100, Math.max(0, (state.elapsed / p.sec) * 100));
 
-      document.querySelectorAll("#module-tut [data-i18n]").forEach((el) => {
-        const key = el.getAttribute("data-i18n");
-        if (dict[key] && el.textContent !== dict[key]) {
-          el.textContent = dict[key];
+    if (secEl) secEl.textContent = String(leftSec);
+    if (badgeEl) badgeEl.textContent = en ? info.en : info.zh;
+    if (instEl) instEl.textContent = en ? info.enTip : info.zhTip;
+    if (barEl) {
+      barEl.className = `h-full bg-gradient-to-r ${info.bar} rounded-full transition-all duration-150`;
+      barEl.style.width = `${pct}%`;
+    }
+  }
+
+  function tick() {
+    if (!state.running) return;
+    const now = Date.now();
+    const dt = Math.min(0.5, (now - state.lastTime) / 1000);
+    state.lastTime = now;
+    state.elapsed += dt;
+
+    while (state.running && state.phases.length) {
+      const cur = state.phases[state.phaseIndex];
+      if (state.elapsed < cur.sec) break;
+      state.elapsed -= cur.sec;
+      state.phaseIndex += 1;
+
+      if (state.phaseIndex >= state.phases.length) {
+        state.phaseIndex = 0;
+        state.repsDone += 1;
+
+        const statTut = document.getElementById("stat-tut-reps");
+        if (statTut) {
+          statTut.textContent = String((parseInt(statTut.textContent, 10) || 0) + 1);
         }
-      });
 
-      const durEl = document.getElementById("tut-rep-duration");
-      if (durEl) {
-        const nextDur = formatDurationText(durEl.textContent, isEn);
-        if (nextDur && durEl.textContent !== nextDur) {
-          durEl.textContent = nextDur;
+        if (state.repsDone >= state.targetReps) {
+          state.running = false;
+          clearInterval(state.timerId);
+          state.timerId = null;
+          speakTutCue(isEn() ? "Set complete" : "訓練完成");
+          updateButtons();
+          renderUI();
+          return;
         }
       }
 
-      sanitizeTutArrows();
+      const nextPhase = state.phases[state.phaseIndex];
+      const nextInfo = PHASE_INFO[nextPhase.key];
+      if (nextInfo) speakTutCue(isEn() ? nextInfo.en : nextInfo.zh);
     }
+    renderUI();
+  }
 
-    function syncTutAfterToggle() {
-      applyTutLang();
-      requestAnimationFrame(applyTutLang);
-      setTimeout(applyTutLang, 50);
+  function startTut() {
+    readTempoInputs();
+    if (!state.phases.length || state.repsDone >= state.targetReps) {
+      state.phases = buildPhases();
+      state.phaseIndex = 0;
+      state.elapsed = 0;
+      state.repsDone = 0;
     }
+    state.running = true;
+    state.lastTime = Date.now();
+    clearInterval(state.timerId);
+    state.timerId = setInterval(tick, 100);
+    const firstInfo = PHASE_INFO[state.phases[state.phaseIndex].key];
+    if (firstInfo) speakTutCue(isEn() ? firstInfo.en : firstInfo.zh);
+    updateButtons();
+    renderUI();
+  }
 
-    // 自動把任何殘留的 \rightarrow 或 $...rightarrow$ 字串轉成 →
-    window.sanitizeTutArrows = function sanitizeTutArrows() {
-      const tutRoot = document.getElementById("module-tut");
-      if (!tutRoot) return;
-      const walker = document.createTreeWalker(tutRoot, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue && node.nodeValue.includes("rightarrow")) {
-          node.nodeValue = node.nodeValue.replace(/\$?\\+rightarrow\$?/g, "→");
-        }
-      }
-    };
+  function pauseTut() {
+    state.running = false;
+    clearInterval(state.timerId);
+    state.timerId = null;
+    updateButtons();
+    renderUI();
+  }
 
-    // 包裝常見 TUT 函式，確保切換節奏或重設時秒數單位與箭頭保持一致
-    ["setTutTempo", "updateTutFromInputs", "resetTutTimer"].forEach((fnName) => {
-      const origFn = window[fnName];
-      if (typeof origFn === "function" && !origFn.__tutWrapped) {
-        const wrapped = function () {
-          const res = origFn.apply(this, arguments);
-          syncTutAfterToggle();
-          return res;
-        };
-        wrapped.__tutWrapped = true;
-        window[fnName] = wrapped;
-      }
+  function resetTut() {
+    state.running = false;
+    clearInterval(state.timerId);
+    state.timerId = null;
+    readTempoInputs();
+    state.phases = buildPhases();
+    state.phaseIndex = 0;
+    state.elapsed = 0;
+    state.repsDone = 0;
+    updateButtons();
+    renderUI();
+    applyLang();
+  }
+
+  function setTempoPreset(e, p1, c, p2) {
+    const map = { "tut-input-e": e, "tut-input-p1": p1, "tut-input-c": c, "tut-input-p2": p2 };
+    Object.entries(map).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
     });
+    readTempoInputs();
+    state.phases = buildPhases();
+    if (!state.running) {
+      state.phaseIndex = 0;
+      state.elapsed = 0;
+    }
+    renderUI();
+    applyLang();
+  }
 
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("button, a, [data-lang], #lang-toggle, .lang-toggle");
-      if (!btn) return;
-      const text = (btn.textContent || "").trim().toUpperCase();
-      if (text.includes("EN") || text.includes("中文") || btn.hasAttribute("data-lang")) {
-        setTimeout(syncTutAfterToggle, 20);
-      }
+  function applyLang() {
+    const dict = TUT_I18N[isEn() ? "en" : "zh"];
+    tutRoot.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.getAttribute("data-i18n");
+      if (dict[key]) el.textContent = dict[key];
     });
+    readTempoInputs();
+    renderUI();
+  }
 
-    const observer = new MutationObserver(syncTutAfterToggle);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  // Override globals AFTER all scripts on the page have finished loading
+  window.startTutTimer = startTut;
+  window.pauseTutTimer = pauseTut;
+  window.resetTutTimer = resetTut;
+  window.setTutTempo = setTempoPreset;
+  window.updateTutFromInputs = () => {
+    readTempoInputs();
+    state.phases = buildPhases();
+    if (!state.running) {
+      state.phaseIndex = 0;
+      state.elapsed = 0;
+    }
+    renderUI();
+    applyLang();
+  };
 
-    document.addEventListener("DOMContentLoaded", syncTutAfterToggle);
-    window.addEventListener("load", syncTutAfterToggle);
-    syncTutAfterToggle();
-  })();
+  // Clone & replace buttons to strip any stale event listeners from outer scripts
+  ["tut-btn-start", "tut-btn-pause"].forEach((id) => {
+    const oldBtn = document.getElementById(id);
+    if (!oldBtn) return;
+    const freshBtn = oldBtn.cloneNode(true);
+    freshBtn.removeAttribute("onclick");
+    oldBtn.parentNode.replaceChild(freshBtn, oldBtn);
+  });
+
+  const resetBtn = tutRoot.querySelector('button[onclick*="resetTutTimer"]');
+  if (resetBtn) {
+    const freshReset = resetBtn.cloneNode(true);
+    freshReset.removeAttribute("onclick");
+    resetBtn.parentNode.replaceChild(freshReset, resetBtn);
+    freshReset.addEventListener("click", (e) => { e.preventDefault(); resetTut(); });
+  }
+
+  const startBtn = document.getElementById("tut-btn-start");
+  const pauseBtn = document.getElementById("tut-btn-pause");
+  if (startBtn) startBtn.addEventListener("click", (e) => { e.preventDefault(); startTut(); });
+  if (pauseBtn) pauseBtn.addEventListener("click", (e) => { e.preventDefault(); pauseTut(); });
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button, a, [data-lang], #lang-toggle, .lang-toggle");
+    if (!btn) return;
+    const t = (btn.textContent || "").trim().toUpperCase();
+    if (t.includes("EN") || t.includes("中文") || btn.hasAttribute("data-lang")) {
+      setTimeout(applyLang, 30);
+    }
+  });
+
+  readTempoInputs();
+  state.phases = buildPhases();
+  updateButtons();
+  applyLang();
+});
 </script>
