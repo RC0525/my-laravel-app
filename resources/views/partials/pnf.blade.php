@@ -262,6 +262,7 @@
 
   let currentRoutineSteps = [];
   let currentStepIdx = 0;
+  let lastSpokenStepKey = "";
   let activePresetBtn = document.querySelector("#module-pnf .pnf-preset-btn.active-preset") || document.querySelector("#module-pnf .pnf-preset-btn");
   let activeStretchTitle = activePresetBtn?.dataset.title || "";
   let activeDbRule = null;
@@ -273,6 +274,37 @@
 
   function isEnglishMode() {
     return detectLang() === "en";
+  }
+
+  // Matches TUT audio engine: respects mute toggle, cancels queued speech, uses zh-HK / en-US
+  function speakPnfCue(text) {
+    try {
+      if (!text || !("speechSynthesis" in window)) return;
+      const audioBtn = document.querySelector("#audio-toggle, [data-audio-toggle]");
+      if (audioBtn && audioBtn.dataset.muted === "1") return;
+      if (window.audioEnabled === false || window.isMuted === true) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = isEnglishMode() ? "en-US" : "zh-HK";
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  function speakCurrentPnfStep(force = false) {
+    const step = currentRoutineSteps[currentStepIdx];
+    if (!step) return;
+    const lang = detectLang();
+    const cycleText = document.getElementById("pnf-cycle-count")?.textContent || "1";
+    const key = `${cycleText}-${step.step_number}-${lang}`;
+    if (!force && key === lastSpokenStepKey) return;
+    lastSpokenStepKey = key;
+
+    const title = getStepTitle(step);
+    const desc = getStepDesc(step);
+    const cue = isEnglishMode()
+      ? `Step ${step.step_number}, ${title}. ${desc}`
+      : `第 ${step.step_number} 步，${title}。${desc}`;
+    speakPnfCue(cue);
   }
 
   function getStepTitle(step) {
@@ -390,6 +422,9 @@
     if (step) {
       if (badgeEl) badgeEl.textContent = `STEP ${step.step_number}: ${getStepTitle(step)}`;
       if (instEl) instEl.textContent = getStepDesc(step);
+      if (isAiSessionActive) {
+        speakCurrentPnfStep(false);
+      }
     }
   };
 
@@ -434,6 +469,11 @@
     isAiSessionActive = false;
     isPoseHeldValid = false;
     isSimulatedHold = false;
+    lastSpokenStepKey = "";
+
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (_) {}
 
     holdDot.className = "w-2 h-2 rounded-full bg-gray-400 shrink-0";
     holdStatusText.innerText = isEn ? "AI Standby (Click Start)" : "AI 待命（點擊開始）";
@@ -581,7 +621,6 @@
     const rPts = rule.right.map(i => landmarks[i]);
     const pts = (lPts.reduce((s, p) => s + (p?.visibility || 0), 0) >= rPts.reduce((s, p) => s + (p?.visibility || 0), 0)) ? lPts : rPts;
 
-    // Only check leg/kneeling visibility when the joint indices use knee (25/26) or ankle (27/28)
     const usesLegJoints = [...rule.left, ...rule.right].some(idx => idx >= 25);
 
     if (usesLegJoints) {
@@ -852,6 +891,8 @@
     if (btnStart) btnStart.disabled = true;
     if (btnPause) btnPause.disabled = false;
 
+    speakCurrentPnfStep(true);
+
     if (!photoImg.classList.contains("hidden")) {
       await reEvaluateCurrentMedia();
     } else {
@@ -867,6 +908,9 @@
     const btnPause = document.getElementById("pnf-btn-pause");
     if (btnStart) btnStart.disabled = false;
     if (btnPause) btnPause.disabled = true;
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (_) {}
     if (typeof origPause === "function") origPause();
     updateUiHoldState(false, isEnglishMode() ? "Session paused" : "已暫停計時");
   };
@@ -877,6 +921,15 @@
     if (typeof origReset === "function") origReset();
     resetHoldHudToStandby();
     schedulePnfSync();
+  };
+
+  const origSkip = window.skipPnfPhase;
+  window.skipPnfPhase = function () {
+    if (typeof origSkip === "function") origSkip();
+    setTimeout(() => {
+      window.updatePnfUI();
+      if (isAiSessionActive) speakCurrentPnfStep(true);
+    }, 10);
   };
 
   if (activePresetBtn) {
